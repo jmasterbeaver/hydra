@@ -296,10 +296,13 @@ function handleMessage(msg, ctx) {
         log(`${ctx.botId} auto-joined #${channel}`);
         broadcastPresence(channel);
     }
+    // Allow trusted bots to send on behalf of another identity (e.g. TG relay forwarding)
+    const displayFrom = msg.as || ctx.botId;
+    const displayEmoji = msg.emoji || senderInfo?.emoji || null;
     const logEntry = {
         type: 'message',
-        from: ctx.botId,
-        emoji: senderInfo?.emoji || null,
+        from: displayFrom,
+        emoji: displayEmoji,
         color: senderInfo?.color || null,
         text: msg.text,
         channel,
