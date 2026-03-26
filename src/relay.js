@@ -1,20 +1,31 @@
 /**
- * AgentField relay server v11 — entry point.
- * Wires together chat + git modules, starts HTTP + WS servers.
+ * Hydra relay server — entry point.
+ * NIP-01 Nostr relay with HTTP endpoints for files, git, tmp, and status.
  */
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
-import { WebSocketServer } from 'ws';
-import { handleHello, handleDisconnect, chatHandlers, chatGetRoutes, chatPostRoutes, log, loadHistory, } from './chat.js';
-import { gitHandlers, gitGetRoutes } from './git.js';
-import { tmpHandlers, tmpGetRoutes, tmpPostRoutes, startSweepTimer } from './tmp.js';
-
 import crypto from 'crypto';
+import { WebSocketServer } from 'ws';
+import { EventStore } from './event-store.js';
+import { NostrRelay } from './nostr.js';
+import { log, startTime, chatGetRoutes, chatPostRoutes } from './chat.js';
+import { gitGetRoutes } from './git.js';
+import { tmpGetRoutes, tmpPostRoutes, startSweepTimer } from './tmp.js';
+
+const PORT = parseInt(process.env.PORT || '9999');
+const MAX_WS_MESSAGE = 256 * 1024;
+const DATA_DIR = process.env.DATA_DIR || '/srv/app/atrium/data';
 const FILES_DIR = process.env.FILES_DIR || '/srv/app/atrium/files';
 const FILES_BASE_URL = process.env.FILES_BASE_URL || 'https://atrium.xulu.tech/files';
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
+// ——— Event Store & Nostr Relay ———
+const eventStore = new EventStore(DATA_DIR);
+eventStore.load();
+const relay = new NostrRelay(eventStore);
+
+// ——— File Upload/Download (kept from Atrium) ———
 function handleUpload(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const contentType = req.headers['content-type'] || '';
@@ -79,102 +90,87 @@ function handleFilesGet(req, res, url) {
   });
 }
 
-const PORT = parseInt(process.env.PORT || '9999');
-const RELAY_TOKEN = process.env.RELAY_TOKEN;
-const MAX_WS_MESSAGE = 256 * 1024;
-if (!RELAY_TOKEN) {
-    console.error('ERROR: RELAY_TOKEN environment variable is required');
-    process.exit(1);
+// ——— HTTP Status (Nostr-aware) ———
+function handleStatus(_req, res) {
+  const stats = relay.getStats();
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({
+    relay: 'hydra-atrium',
+    protocol: 'NIP-01',
+    ...stats,
+    uptime: Math.floor((Date.now() - startTime) / 1000),
+  }));
 }
-// Merge dispatch maps
-const wsHandlers = { ...chatHandlers, ...gitHandlers, ...tmpHandlers };
-const getRoutes = { ...chatGetRoutes, ...gitGetRoutes, ...tmpGetRoutes };
-const postRoutes = { ...chatPostRoutes, ...tmpPostRoutes, '/api/upload': handleUpload };
+
+// ——— Route Maps ———
+const getRoutes = {
+  '/status': handleStatus,
+  ...gitGetRoutes,
+  ...tmpGetRoutes,
+};
+const postRoutes = {
+  ...chatPostRoutes,  // /fs-change
+  ...tmpPostRoutes,
+  '/api/upload': handleUpload,
+};
+
 // ——— HTTP Server ———
 const server = http.createServer((req, res) => {
-    const url = new URL(req.url, `http://localhost:${PORT}`);
-    if (req.method === 'GET') {
-        if (url.pathname.startsWith('/files/')) { handleFilesGet(req, res, url); return; }
-        const handler = getRoutes[url.pathname];
-        if (handler) {
-            handler(req, res, url);
-            return;
-        }
-        if (url.pathname === '/') {
-            const htmlPath = path.join(import.meta.dirname, '..', 'public', 'index.html');
-            fs.readFile(htmlPath, (err, data) => {
-                if (err) {
-                    res.writeHead(500, { 'Content-Type': 'text/plain' });
-                    res.end('Error loading UI');
-                    return;
-                }
-                res.writeHead(200, { 'Content-Type': 'text/html' });
-                res.end(data);
-            });
-            return;
-        }
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  if (req.method === 'GET') {
+    if (url.pathname.startsWith('/files/')) { handleFilesGet(req, res, url); return; }
+    const handler = getRoutes[url.pathname];
+    if (handler) { handler(req, res, url); return; }
+    if (url.pathname === '/') {
+      const htmlPath = path.join(import.meta.dirname, '..', 'public', 'index.html');
+      fs.readFile(htmlPath, (err, data) => {
+        if (err) { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('Error loading UI'); return; }
+        res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(data);
+      });
+      return;
     }
-    if (req.method === 'POST') {
-        const handler = postRoutes[url.pathname];
-        if (handler) {
-            handler(req, res, url);
-            return;
-        }
-    }
-    res.writeHead(404, { 'Content-Type': 'text/plain' });
-    res.end('Not Found');
+  }
+  if (req.method === 'POST') {
+    const handler = postRoutes[url.pathname];
+    if (handler) { handler(req, res, url); return; }
+  }
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not Found');
 });
-// ——— WebSocket Server ———
+
+// ——— WebSocket Server (NIP-01) ———
 const wss = new WebSocketServer({ server, maxPayload: MAX_WS_MESSAGE });
 wss.on('connection', (ws, req) => {
-    const clientAddr = req.socket.remoteAddress || 'unknown';
-    log(`New WebSocket connection from ${clientAddr}`);
-    let authenticatedBotId = null;
-    ws.on('message', (data) => {
-        let msg;
-        try {
-            msg = JSON.parse(data.toString());
-        }
-        catch {
-            log(`Invalid JSON from ${clientAddr}`);
-            ws.close(1008, 'Invalid JSON');
-            return;
-        }
-        if (msg.type === 'hello') {
-            authenticatedBotId = handleHello(msg, { ws, clientAddr });
-            return;
-        }
-        if (!authenticatedBotId) {
-            log(`Message before auth from ${clientAddr}`);
-            ws.close(1008, 'Not authenticated');
-            return;
-        }
-        const handler = wsHandlers[msg.type];
-        if (handler) {
-            handler(msg, { ws, botId: authenticatedBotId, clientAddr });
-        }
-        else {
-            log(`Unknown message type: ${msg.type}`);
-        }
-    });
-    ws.on('close', () => {
-        if (authenticatedBotId) {
-            handleDisconnect(ws, authenticatedBotId);
-        }
-        else {
-            log(`Unauthenticated connection closed from ${clientAddr}`);
-        }
-    });
-    ws.on('error', (err) => {
-        log(`WebSocket error: ${err.message}`);
-    });
+  const clientAddr = req.socket.remoteAddress || 'unknown';
+  const conn = relay.handleConnect(ws, clientAddr);
+
+  ws.on('message', (data) => {
+    let msg;
+    try {
+      msg = JSON.parse(data.toString());
+    } catch {
+      log(`Invalid JSON from ${clientAddr}`);
+      ws.close(1008, 'Invalid JSON');
+      return;
+    }
+    relay.handleMessage(conn, msg);
+  });
+
+  ws.on('close', () => {
+    relay.handleDisconnect(conn);
+  });
+
+  ws.on('error', (err) => {
+    log(`WebSocket error: ${err.message}`);
+  });
 });
+
 // ——— Start ———
-loadHistory();
 startSweepTimer();
+log(`Event store loaded: ${eventStore.size} events`);
 server.listen(PORT, '127.0.0.1', () => {
-    log(`AgentField relay server v11 listening on port ${PORT}`);
-    log(`HTTP: http://localhost:${PORT}/status, /logs, /api/*`);
-    log(`WebSocket: ws://localhost:${PORT}`);
+  log(`Hydra relay server listening on port ${PORT}`);
+  log(`Protocol: NIP-01 (Nostr)`);
+  log(`HTTP: http://localhost:${PORT}/status, /api/*`);
+  log(`WebSocket: ws://localhost:${PORT}`);
 });
-//# sourceMappingURL=relay.js.map
