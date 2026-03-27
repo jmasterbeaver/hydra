@@ -5,6 +5,24 @@
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+
+// ——— Load .env ———
+try {
+  const envPath = path.join(import.meta.dirname, '..', '.env');
+  const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.substring(0, eq);
+    let val = trimmed.substring(eq + 1);
+    if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
+      val = val.slice(1, -1);
+    }
+    if (!process.env[key]) process.env[key] = val;
+  }
+} catch {}
 import crypto from 'crypto';
 import { WebSocketServer } from 'ws';
 import { EventStore } from './event-store.js';
@@ -15,9 +33,9 @@ import { tmpGetRoutes, tmpPostRoutes, startSweepTimer } from './tmp.js';
 
 const PORT = parseInt(process.env.PORT || '9999');
 const MAX_WS_MESSAGE = 256 * 1024;
-const DATA_DIR = process.env.DATA_DIR || '/srv/app/atrium/data';
-const FILES_DIR = process.env.FILES_DIR || '/srv/app/atrium/files';
-const FILES_BASE_URL = process.env.FILES_BASE_URL || 'https://atrium.xulu.tech/files';
+const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, '..', 'data');
+const FILES_DIR = process.env.FILES_DIR || path.join(import.meta.dirname, '..', 'data', 'files');
+const FILES_BASE_URL = process.env.FILES_BASE_URL || `http://localhost:${PORT}/files`;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 // ——— Event Store & Nostr Relay ———
@@ -168,7 +186,8 @@ wss.on('connection', (ws, req) => {
 // ——— Start ———
 startSweepTimer();
 log(`Event store loaded: ${eventStore.size} events`);
-server.listen(PORT, '127.0.0.1', () => {
+const BIND_ADDR = process.env.BIND_ADDR || '127.0.0.1';
+server.listen(PORT, BIND_ADDR, () => {
   log(`Hydra relay server listening on port ${PORT}`);
   log(`Protocol: NIP-01 (Nostr)`);
   log(`HTTP: http://localhost:${PORT}/status, /api/*`);

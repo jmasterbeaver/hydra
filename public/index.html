@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hydra — J Master Family</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d1117;
+  --bg2: #161b22;
+  --bg3: #21262d;
+  --border: #30363d;
+  --text: #c9d1d9;
+  --text2: #8b949e;
+  --accent: #58a6ff;
+  --green: #3fb950;
+  --red: #f85149;
+  --yellow: #d29922;
+  --purple: #bc8cff;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Layout */
+.app {
+  display: grid;
+  grid-template-columns: 220px 1fr 280px;
+  grid-template-rows: 48px 1fr;
+  height: 100vh;
+}
+
+header {
+  grid-column: 1 / -1;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+}
+
+header h1 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+header h1 span { color: var(--accent); }
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  flex-shrink: 0;
+}
+
+.status-dot.connected { background: var(--green); }
+
+.status-text {
+  font-size: 12px;
+  color: var(--text2);
+}
+
+/* Sidebar — Presence */
+.sidebar-left {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.sidebar-left h2 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text2);
+  margin-bottom: 10px;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+.agent:hover { background: var(--bg3); }
+
+.agent .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bg3);
+  flex-shrink: 0;
+}
+
+.agent.online .dot { background: var(--green); }
+
+.agent .emoji { font-size: 16px; }
+
+.agent .name { flex: 1; }
+
+.agent .role {
+  font-size: 11px;
+  color: var(--text2);
+}
+
+/* Main — Channel Feed */
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.channel-header {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--bg);
+}
+
+.channel-header span { color: var(--text2); font-weight: 400; }
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px;
+}
+
+.msg {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.msg .avatar { font-size: 18px; flex-shrink: 0; width: 24px; text-align: center; }
+
+.msg .body { min-width: 0; }
+
+.msg .meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.msg .sender {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.msg .time {
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.msg .channel-tag {
+  font-size: 11px;
+  color: var(--accent);
+  background: rgba(88,166,255,0.1);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.msg .content { word-break: break-word; }
+
+.msg.system {
+  color: var(--text2);
+  font-size: 12px;
+  font-style: italic;
+  padding: 2px 0;
+}
+
+.msg.system .avatar { visibility: hidden; }
+
+/* Input */
+.input-area {
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+}
+
+.input-area input {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.input-area input:focus { border-color: var(--accent); }
+
+.input-area input::placeholder { color: var(--text2); }
+
+.input-area button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.input-area button:hover { opacity: 0.9; }
+.input-area button:disabled { opacity: 0.4; cursor: default; }
+
+/* Right sidebar — Tasks */
+.sidebar-right {
+  background: var(--bg2);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.sidebar-right h2 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text2);
+  margin-bottom: 10px;
+}
+
+.task-item {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  margin-bottom: 6px;
+  font-size: 12px;
+  border-left: 3px solid var(--border);
+}
+
+.task-item.assign { border-left-color: var(--accent); }
+.task-item.ack { border-left-color: var(--yellow); }
+.task-item.result { border-left-color: var(--green); }
+.task-item.failure { border-left-color: var(--red); }
+
+.task-item .task-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.task-item .task-kind {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.task-item .task-time {
+  color: var(--text2);
+  font-size: 11px;
+}
+
+.task-item .task-detail { color: var(--text2); }
+
+.empty-state {
+  color: var(--text2);
+  font-size: 12px;
+  text-align: center;
+  padding: 20px 8px;
+  font-style: italic;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 48px auto 1fr;
+  }
+  .sidebar-left {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 4px;
+    padding: 6px 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .sidebar-left h2 { display: none; }
+  .agent { padding: 4px 6px; margin: 0; white-space: nowrap; }
+  .agent .role { display: none; }
+  .sidebar-right { display: none; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1><span>Hydra</span> — J Master Family</h1>
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">Connecting...</span>
+  </header>
+  <div class="sidebar-left" id="presenceList">
+    <h2>Fleet</h2>
+  </div>
+  <div class="main">
+    <div class="channel-header">#general <span>— fleet channel</span></div>
+    <div class="messages" id="messages"></div>
+    <div class="input-area">
+      <input type="text" id="msgInput" placeholder="Type a message to #general..." disabled>
+      <button id="sendBtn" disabled>Send</button>
+    </div>
+  </div>
+  <div class="sidebar-right">
+    <h2>Task Activity</h2>
+    <div id="taskFeed"><div class="empty-state">No task activity yet</div></div>
+  </div>
+</div>
+
+<script>
+// ——— Config ———
+const RELAY_URL = `ws://${location.host}`;
+const KINDS = { META: 0, PRESENCE: 20001, TASK_ASSIGN: 20002, TASK_ACK: 20003, TASK_RESULT: 20004, TASK_FAILURE: 20005, CHANNEL: 20010, FILE: 20030 };
+const PRESENCE_TIMEOUT = 15000;
+
+// ——— State ———
+const profiles = new Map();   // pubkey → {name, about, emoji}
+const presence = new Map();   // pubkey → lastSeen (ms)
+let ws = null;
+let ephemeralSk = null;
+let ephemeralPk = null;
+let subCounter = 0;
+
+// ——— Minimal Nostr crypto (no external dependency) ———
+// We use the Web Crypto API + noble-secp256k1 logic inline for signing.
+// For a read-only dashboard this isn't needed, but for sending messages we need to sign.
+// We'll try loading nostr-tools from the node_modules served path, falling back to unsigned.
+let nostrTools = null;
+
+async function initCrypto() {
+  // Try to use nostr.bundle from unpkg as CDN
+  try {
+    const mod = await import('https://esm.sh/nostr-tools@2.10.4');
+    nostrTools = mod;
+    ephemeralSk = nostrTools.generateSecretKey();
+    ephemeralPk = nostrTools.getPublicKey(ephemeralSk);
+    document.getElementById('msgInput').disabled = false;
+    document.getElementById('sendBtn').disabled = false;
+    document.getElementById('msgInput').placeholder = 'Type a message to #general...';
+    addSystemMsg('Browser session keypair generated — you can send messages');
+  } catch (e) {
+    console.warn('Could not load nostr-tools, send disabled:', e);
+    document.getElementById('msgInput').placeholder = 'Read-only (nostr-tools failed to load)';
+    addSystemMsg('Read-only mode — could not load signing library');
+  }
+}
+
+// ——— WebSocket ———
+function connect() {
+  ws = new WebSocket(RELAY_URL);
+
+  ws.onopen = () => {
+    setStatus(true);
+    addSystemMsg('Connected to relay');
+    subscribe('meta', { kinds: [KINDS.META] });
+    subscribe('presence', { kinds: [KINDS.PRESENCE] });
+    subscribe('channels', { kinds: [KINDS.CHANNEL] });
+    subscribe('tasks', { kinds: [KINDS.TASK_ASSIGN, KINDS.TASK_ACK, KINDS.TASK_RESULT, KINDS.TASK_FAILURE] });
+    subscribe('files', { kinds: [KINDS.FILE] });
+  };
+
+  ws.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg[0] === 'EVENT') handleEvent(msg[1], msg[2]);
+    else if (msg[0] === 'EOSE') { /* end of stored events */ }
+    else if (msg[0] === 'NOTICE') addSystemMsg('Relay: ' + msg[1]);
+  };
+
+  ws.onclose = () => {
+    setStatus(false);
+    addSystemMsg('Disconnected — reconnecting in 3s...');
+    setTimeout(connect, 3000);
+  };
+
+  ws.onerror = () => {};
+}
+
+function subscribe(name, filter) {
+  const subId = name + ':' + (++subCounter);
+  send(['REQ', subId, filter]);
+}
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+// ——— Event Handling ———
+function handleEvent(subId, event) {
+  switch (event.kind) {
+    case KINDS.META: handleMeta(event); break;
+    case KINDS.PRESENCE: handlePresence(event); break;
+    case KINDS.CHANNEL: handleChannel(event); break;
+    case KINDS.TASK_ASSIGN:
+    case KINDS.TASK_ACK:
+    case KINDS.TASK_RESULT:
+    case KINDS.TASK_FAILURE:
+      handleTask(event); break;
+    case KINDS.FILE: handleFile(event); break;
+  }
+}
+
+function handleMeta(event) {
+  try {
+    const p = JSON.parse(event.content);
+    profiles.set(event.pubkey, { name: p.name || '', about: p.about || '', emoji: p.picture || '' });
+    renderPresence();
+  } catch {}
+}
+
+function handlePresence(event) {
+  presence.set(event.pubkey, event.created_at * 1000);
+  renderPresence();
+}
+
+function handleChannel(event) {
+  const chanTag = event.tags.find(t => t[0] === 'channel');
+  const channel = chanTag ? chanTag[1] : '?';
+  const p = resolve(event.pubkey);
+  addMessage(p.emoji, p.name, event.content, event.created_at, channel);
+}
+
+function handleTask(event) {
+  const taskIdTag = event.tags.find(t => t[0] === 't');
+  const taskTypeTag = event.tags.find(t => t[0] === 'task-type');
+  const pTag = event.tags.find(t => t[0] === 'p');
+  const from = resolve(event.pubkey);
+  const target = pTag ? resolve(pTag[1]) : null;
+
+  let kindLabel, cls;
+  switch (event.kind) {
+    case KINDS.TASK_ASSIGN: kindLabel = 'Assign'; cls = 'assign'; break;
+    case KINDS.TASK_ACK: kindLabel = 'Ack'; cls = 'ack'; break;
+    case KINDS.TASK_RESULT: kindLabel = 'Result'; cls = 'result'; break;
+    case KINDS.TASK_FAILURE: kindLabel = 'Failure'; cls = 'failure'; break;
+  }
+
+  const taskId = taskIdTag ? taskIdTag[1].substring(0, 8) : '?';
+  const taskType = taskTypeTag ? taskTypeTag[1] : '';
+  let detail = `${from.emoji} ${from.name}`;
+  if (event.kind === KINDS.TASK_ASSIGN && target) {
+    detail += ` → ${target.emoji} ${target.name}`;
+  }
+  if (taskType) detail += ` [${taskType}]`;
+
+  addTaskItem(kindLabel, cls, taskId, detail, event.created_at);
+}
+
+function handleFile(event) {
+  try {
+    const info = JSON.parse(event.content);
+    const from = resolve(event.pubkey);
+    addTaskItem('File', 'assign', info.sha256?.substring(0, 8) || '?',
+      `${from.emoji} ${from.name}: ${info.filename} (${formatBytes(info.size)})`,
+      event.created_at);
+  } catch {}
+}
+
+// ——— Resolve pubkey to profile ———
+function resolve(pubkey) {
+  const p = profiles.get(pubkey);
+  if (p) return { name: p.name || pubkey.substring(0, 8), emoji: p.emoji || '\u{1F916}' };
+  return { name: pubkey.substring(0, 8), emoji: '\u{1F916}' };
+}
+
+// ——— Render Presence ———
+function renderPresence() {
+  const el = document.getElementById('presenceList');
+  const now = Date.now();
+  // Known agents from metadata
+  const agents = [];
+  for (const [pubkey, profile] of profiles) {
+    const lastSeen = presence.get(pubkey) || 0;
+    const online = (now - lastSeen) < PRESENCE_TIMEOUT;
+    agents.push({ pubkey, ...profile, online, lastSeen });
+  }
+  // Also add agents we've seen heartbeats from but no metadata
+  for (const [pubkey, lastSeen] of presence) {
+    if (!profiles.has(pubkey)) {
+      const online = (now - lastSeen) < PRESENCE_TIMEOUT;
+      agents.push({ pubkey, name: pubkey.substring(0, 8), emoji: '\u{1F916}', online, lastSeen });
+    }
+  }
+  // Sort: online first, then by name
+  agents.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+
+  el.innerHTML = '<h2>Fleet</h2>' + agents.map(a => `
+    <div class="agent ${a.online ? 'online' : ''}">
+      <div class="dot"></div>
+      <span class="emoji">${a.emoji}</span>
+      <span class="name">${esc(a.name)}</span>
+      <span class="role">${esc(a.about ? a.about.split(' ')[0] : '')}</span>
+    </div>
+  `).join('');
+}
+
+// Refresh presence every 5s (to age out offline agents)
+setInterval(renderPresence, 5000);
+
+// ——— Message Feed ———
+function addMessage(emoji, sender, content, created_at, channel) {
+  const el = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.innerHTML = `
+    <div class="avatar">${emoji}</div>
+    <div class="body">
+      <div class="meta">
+        <span class="sender">${esc(sender)}</span>
+        <span class="channel-tag">#${esc(channel)}</span>
+        <span class="time">${formatTime(created_at)}</span>
+      </div>
+      <div class="content">${esc(content)}</div>
+    </div>
+  `;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function addSystemMsg(text) {
+  const el = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg system';
+  div.innerHTML = `<div class="avatar"></div><div class="body">${esc(text)}</div>`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+// ——— Task Feed ———
+function addTaskItem(kindLabel, cls, taskId, detail, created_at) {
+  const feed = document.getElementById('taskFeed');
+  // Remove empty state
+  const empty = feed.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  div.className = `task-item ${cls}`;
+  div.innerHTML = `
+    <div class="task-header">
+      <span class="task-kind">${esc(kindLabel)}</span>
+      <span class="task-time">${formatTime(created_at)}</span>
+    </div>
+    <div class="task-detail">${esc(detail)}</div>
+    <div class="task-detail" style="color:var(--text2);font-size:11px;margin-top:2px">${esc(taskId)}...</div>
+  `;
+  feed.insertBefore(div, feed.firstChild);
+
+  // Cap at 50 items
+  while (feed.children.length > 50) feed.removeChild(feed.lastChild);
+}
+
+// ——— Send Message ———
+function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text || !nostrTools || !ephemeralSk) return;
+
+  const event = nostrTools.finalizeEvent({
+    kind: KINDS.CHANNEL,
+    created_at: Math.floor(Date.now() / 1000),
+    tags: [['channel', 'general']],
+    content: text,
+  }, ephemeralSk);
+
+  send(['EVENT', event]);
+  input.value = '';
+}
+
+document.getElementById('sendBtn').addEventListener('click', sendMessage);
+document.getElementById('msgInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendMessage();
+});
+
+// ——— Status ———
+function setStatus(connected) {
+  document.getElementById('statusDot').className = 'status-dot' + (connected ? ' connected' : '');
+  document.getElementById('statusText').textContent = connected ? 'Connected' : 'Disconnected';
+}
+
+// ——— Util ———
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function formatTime(unixSec) {
+  const d = new Date(unixSec * 1000);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + 'B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + 'KB';
+  return (b / (1024 * 1024)).toFixed(1) + 'MB';
+}
+
+// ——— Init ———
+initCrypto();
+connect();
+</script>
+</body>
+</html>
