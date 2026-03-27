@@ -60,13 +60,14 @@ describe('INFRA — Infrastructure', () => {
   });
 
   it('INFRA-02: Relay binds to 127.0.0.1 only (non-localhost rejected by bind)', () => {
-    // The relay server binds to 127.0.0.1 (see relay.js line: server.listen(PORT, '127.0.0.1'))
-    // We verify this by reading the source and confirming the bind address
+    // The relay server uses BIND_ADDR which defaults to '127.0.0.1'
+    // We verify this by reading the source and confirming the default
     const relaySource = fs.readFileSync(
       path.join(import.meta.dirname, '..', '..', 'src', 'relay.js'), 'utf8'
     );
     expect(relaySource).toContain("'127.0.0.1'");
-    expect(relaySource).toMatch(/server\.listen\(\s*PORT\s*,\s*'127\.0\.0\.1'/);
+    expect(relaySource).toMatch(/BIND_ADDR.*'127\.0\.0\.1'/);
+    expect(relaySource).toMatch(/server\.listen\(\s*PORT\s*,\s*BIND_ADDR/);
   });
 
   it('INFRA-03: Events persist across relay restart', () => {
