@@ -11,16 +11,17 @@ import { WebSocket } from 'ws';
 import { loadConfig, ts, ATRIUM_SRC } from './lib.mjs';
 import { EventQueue } from './queue.mjs';
 import { classifyEvent } from './filter.mjs';
+import { notify, triggerAgentTurn } from './notify.mjs';
 
-const { deriveKeypair, createMetadataEvent, FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
+const { createMetadataEvent, FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
 const { createHeartbeatEvent, PRESENCE_KIND, HEARTBEAT_INTERVAL_MS, OFFLINE_TIMEOUT_MS } = await import(`${ATRIUM_SRC}/presence.js`);
 const { createChannelMessage, CHANNEL_KIND } = await import(`${ATRIUM_SRC}/channels.js`);
 const { TASK_ASSIGN, TASK_ACK, TASK_RESULT, TASK_FAILURE, decryptTaskContent, getTaskId, getTaskType } = await import(`${ATRIUM_SRC}/tasks.js`);
 const { FILE_TRANSFER_KIND } = await import(`${ATRIUM_SRC}/file-transfer.js`);
 
-const config = loadConfig();
+const config = await loadConfig();
 const member = FLEET[config.agentIndex];
-const keypair = deriveKeypair(config.fleetSeed, config.agentIndex);
+const keypair = { privateKey: config.privateKey, publicKey: config.publicKey };
 const queue = new EventQueue();
 
 function log(msg) {
@@ -203,6 +204,12 @@ async function handleEvent(event) {
   // Log critical events prominently
   if (priority === 'critical') {
     log(`*** CRITICAL: ${reason} ***`);
+    if (config.autoNotify) {
+      notify(`🐉 Hydra: ${reason} from ${resolve(event.pubkey)}`);
+    }
+    if (config.autoTrigger) {
+      triggerAgentTurn(`${reason} from ${resolve(event.pubkey)}`);
+    }
   }
 }
 
