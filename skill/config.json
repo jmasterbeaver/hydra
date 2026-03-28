@@ -1,0 +1,7 @@
+{
+  "agentIndex": 1,
+  "relayUrl": "ws://127.0.0.1:9999",
+  "mode": "queue",
+  "autoNotify": false,
+  "criticalEventTypes": ["task-assigned", "dm-received", "mention"]
+}

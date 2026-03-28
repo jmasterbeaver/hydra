@@ -1,0 +1,25 @@
+{
+  "name": "atrium-relay",
+  "version": "1.0.0",
+  "description": "Atrium relay server — channels, presence, messaging, git filesystem, file uploads",
+  "type": "module",
+  "main": "src/relay.js",
+  "scripts": {
+    "start": "node src/relay.js",
+    "test": "vitest run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@scure/bip32": "^2.0.1",
+    "@scure/bip39": "^2.0.1",
+    "nostr-tools": "^2.23.3",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.2.3",
+    "@types/ws": "^8.18.1",
+    "vitest": "^4.0.18"
+  }
+}
