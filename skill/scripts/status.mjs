@@ -10,12 +10,12 @@ import http from 'http';
 import { loadConfig, ATRIUM_SRC, PID_FILE } from './lib.mjs';
 import fs from 'fs';
 
-const { deriveKeypair, FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
+const { FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
 const { PRESENCE_KIND, OFFLINE_TIMEOUT_MS } = await import(`${ATRIUM_SRC}/presence.js`);
 const { CHANNEL_KIND } = await import(`${ATRIUM_SRC}/channels.js`);
 
 const jsonMode = process.argv.includes('--json');
-const config = loadConfig();
+const config = await loadConfig();
 
 // 1. Fetch relay HTTP status
 const relayHost = config.relayUrl.replace('ws://', '').replace('wss://', '');

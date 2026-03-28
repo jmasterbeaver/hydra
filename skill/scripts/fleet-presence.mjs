@@ -10,7 +10,7 @@
 import { WebSocket } from 'ws';
 import { loadConfig, ts, ATRIUM_SRC } from './lib.mjs';
 
-const { deriveKeypair, FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
+const { FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
 const { PRESENCE_KIND, OFFLINE_TIMEOUT_MS } = await import(`${ATRIUM_SRC}/presence.js`);
 const { finalizeEvent } = await import('nostr-tools');
 
@@ -18,9 +18,8 @@ const EXT_PRESENCE_KIND = 30001;
 const PUBLISH_INTERVAL = 30000; // 30s
 const FLEET_ID = 'jmaster-family';
 
-const config = loadConfig();
+const config = await loadConfig();
 const member = FLEET[config.agentIndex];
-const keypair = deriveKeypair(config.fleetSeed, config.agentIndex);
 
 // Parse external URL from args or config
 const extArg = process.argv.indexOf('--external-url');
@@ -103,7 +102,7 @@ function publishFleetPresence() {
 
   // Map roles to capabilities
   for (const m of FLEET) {
-    const kp = keypair; // We only know our own key but can list fleet capabilities
+    // We only know our own key but can list fleet capabilities
     capabilities.add(m.role.toLowerCase());
   }
 
@@ -123,7 +122,7 @@ function publishFleetPresence() {
       idle,
       total: FLEET.length,
     }),
-  }, keypair.privateKey);
+  }, config.privateKey);
 
   if (extWs.readyState === WebSocket.OPEN) {
     extWs.send(JSON.stringify(['EVENT', event]));

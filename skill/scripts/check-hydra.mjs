@@ -14,12 +14,11 @@
 import { EventQueue } from './queue.mjs';
 import { loadConfig, ATRIUM_SRC } from './lib.mjs';
 
-const { deriveKeypair, FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
+const { FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
 const { OFFLINE_TIMEOUT_MS } = await import(`${ATRIUM_SRC}/presence.js`);
 
-const config = loadConfig();
+const config = await loadConfig();
 const member = FLEET[config.agentIndex];
-const keypair = deriveKeypair(config.fleetSeed, config.agentIndex);
 
 const markRead = process.argv.includes('--mark-read');
 const jsonMode = process.argv.includes('--json');

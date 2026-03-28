@@ -14,7 +14,7 @@ const { FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
 const { PRESENCE_KIND, OFFLINE_TIMEOUT_MS } = await import(`${ATRIUM_SRC}/presence.js`);
 const { CHANNEL_KIND } = await import(`${ATRIUM_SRC}/channels.js`);
 
-const config = loadConfig();
+const config = await loadConfig();
 const member = FLEET[config.agentIndex];
 const queue = new EventQueue();
 

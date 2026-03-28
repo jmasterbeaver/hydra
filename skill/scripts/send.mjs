@@ -9,7 +9,7 @@
 import { WebSocket } from 'ws';
 import { loadConfig, ATRIUM_SRC } from './lib.mjs';
 
-const { deriveKeypair, FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
+const { FLEET } = await import(`${ATRIUM_SRC}/identity.js`);
 const { createChannelMessage } = await import(`${ATRIUM_SRC}/channels.js`);
 
 // Parse args
@@ -28,14 +28,13 @@ if (!message) {
   process.exit(1);
 }
 
-const config = loadConfig();
+const config = await loadConfig();
 const member = FLEET[config.agentIndex];
-const keypair = deriveKeypair(config.fleetSeed, config.agentIndex);
 
 const ws = new WebSocket(config.relayUrl);
 
 ws.on('open', () => {
-  const event = createChannelMessage(keypair.privateKey, channel, message);
+  const event = createChannelMessage(config.privateKey, channel, message);
   ws.send(JSON.stringify(['EVENT', event]));
 });
 
