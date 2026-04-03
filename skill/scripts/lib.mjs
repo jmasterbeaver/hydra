@@ -8,7 +8,11 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const SKILL_DIR = path.resolve(__dirname, '..');
-export const ATRIUM_SRC = path.resolve(SKILL_DIR, '../../projects/atrium/src');
+// Resolve atrium src: first check if we're inside the repo (skill/scripts/),
+// then fall back to workspace-relative path
+const _repoSrc = path.resolve(__dirname, '../../src');
+const _workspaceSrc = path.resolve(SKILL_DIR, '../../projects/atrium/src');
+export const ATRIUM_SRC = fs.existsSync(path.join(_repoSrc, 'identity.js')) ? _repoSrc : _workspaceSrc;
 export const PID_FILE = path.join(SKILL_DIR, 'hydra.pid');
 export const LOG_FILE = path.join(SKILL_DIR, 'hydra.log');
 
